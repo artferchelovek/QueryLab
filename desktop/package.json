@@ -4,7 +4,7 @@
     "electron-builder": "^26.18.0"
   },
   "name": "querylab-desktop",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "QueryLab desktop workspace and local query assistant",
   "author": "QueryLab",
   "private": true,

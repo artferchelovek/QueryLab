@@ -18,6 +18,8 @@ win:
   target: nsis
   artifactName: QueryLab-windows-${arch}.${ext}
 linux:
-  target: AppImage
+  target:
+    - target: AppImage
+      arch: [x64]
   category: Education
-  artifactName: QueryLab-linux-${arch}.${ext}
+  artifactName: QueryLab-linux-x64.AppImage
