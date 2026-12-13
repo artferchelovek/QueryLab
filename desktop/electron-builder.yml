@@ -1,0 +1,23 @@
+appId: com.artferchelovek.querylab
+productName: QueryLab
+directories:
+  output: dist
+files:
+  - renderer/**
+  - main.mjs
+  - ollama.mjs
+  - ollama-runtime.mjs
+  - preload.cjs
+  - default-server.txt
+mac:
+  target: dmg
+  category: public.app-category.education
+  identity: "-"
+  artifactName: QueryLab-mac-${arch}.${ext}
+win:
+  target: nsis
+  artifactName: QueryLab-windows-${arch}.${ext}
+linux:
+  target: AppImage
+  category: Education
+  artifactName: QueryLab-linux-${arch}.${ext}

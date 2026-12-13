@@ -1,0 +1,22 @@
+{
+  "devDependencies": {
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0"
+  },
+  "name": "querylab-desktop",
+  "version": "0.1.0",
+  "description": "QueryLab desktop workspace and local query assistant",
+  "author": "QueryLab",
+  "private": true,
+  "type": "module",
+  "main": "main.mjs",
+  "scripts": {
+    "build": "npm run build --prefix ../frontend && node prepare.mjs",
+    "start": "npm run build && electron .",
+    "package": "npm run build && electron-builder --publish never",
+    "test": "node --test"
+  },
+  "overrides": {
+    "tar": "^8.1.8"
+  }
+}

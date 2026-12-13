@@ -5,6 +5,7 @@ import '@fontsource-variable/roboto-mono';
 import { applyMaterialTheme } from './material-theme';
 import { Editor } from './editor';
 import { Guide } from './guide';
+import { Assistant,desktop,Downloads,ServerSettings } from './desktop';
 import { api,ApiError,cell,defaults,languages,local,save,tsv,type Check,type Language,type Relation,type Result,type Task } from './model';
 import './style.css';
 
@@ -40,7 +41,7 @@ function App(){
   const [expanded,setExpanded]=useState('');
   const [filter,setFilter]=useState('');
   const [loadError,setLoadError]=useState('');
-  const [panel,setPanel]=useState<'guide'|'tasks'>();
+  const [panel,setPanel]=useState<'guide'|'tasks'|'downloads'|'server'|'assistant'>();
   const [task,setTask]=useState<Task>();
   const [progress,setProgress]=useState<Record<string,boolean>>(()=>local('progress',{}));
   const [answer,setAnswer]=useState<{id:number;answers:Record<Language,string>}>();
@@ -53,12 +54,18 @@ function App(){
   const [queryStatus,setQueryStatus]=useState<'queued'|'running'>('queued');
   const pending=useRef(false);
   const [error,setError]=useState<ApiError>();
+  const [diagnostic,setDiagnostic]=useState<{language:Language;query:string;text:string}>();
   const [copied,setCopied]=useState('');
   const [preview,setPreview]=useState<{name:string;result?:Result;error?:string}>();
   const previewRequest=useRef(0);
   const inserter=useRef<((s:string)=>void)|null>(null);
+  const lineJumper=useRef<((line:number)=>void)|null>(null);
   function loadSchema(){setLoadError('');void api<Relation[]>('/schema').then(setSchema,e=>setLoadError(e.message));}
-  useEffect(()=>{loadSchema();void api<Task[]>('/exercises').then(setTasks,()=>{});},[]);
+  useEffect(()=>{
+    loadSchema();
+    void api<Task[]>('/exercises').then(setTasks,()=>{});
+    if(desktop) void desktop.server().then(address=>{if(!address) setPanel('server');}).catch(()=>{});
+  },[]);
   useEffect(()=>save('drafts',drafts),[drafts]);
   useEffect(()=>save('language',language),[language]);
   useEffect(()=>save('progress',progress),[progress]);
@@ -67,7 +74,7 @@ function App(){
     if(pending.current) return;
     if(!drafts[language].trim()){setError(new ApiError('Введите запрос'));return;}
     pending.current=true;
-    setQueryStatus('queued');setBusy(true);setError(undefined);setCopied('');setCheck(undefined);setTab('rows');setStep(0);
+    setQueryStatus('queued');setBusy(true);setError(undefined);setDiagnostic(undefined);setCopied('');setCheck(undefined);setTab('rows');setStep(0);
     const input={language,query:drafts[language]};
     try {
       if(verify&&task){
@@ -75,7 +82,11 @@ function App(){
         setCheck(outcome);setResult(outcome.result);
         if(outcome.match) setProgress(p=>({...p,[task.id+'-'+language]:true}));
       } else setResult(await api<Result>('/query',input,setQueryStatus));
-    } catch(e){setResult(undefined);setError(e as ApiError);}
+    } catch(e){
+      const failure=e as ApiError;
+      setResult(undefined);setError(failure);
+      if(failure.line) setDiagnostic({...input,text:'Строка '+failure.line+', позиция '+failure.column+'. '+failure.message});
+    }
     finally{pending.current=false;setBusy(false);}
   }
   async function browse(name:string){
@@ -123,6 +134,9 @@ function App(){
             })}<button onClick={()=>void browse(r.name)}>Открыть данные</button></div>}
           </div>)}
         </div>
+        <div className="sidebar-secondary">
+          {desktop?<button onClick={()=>setPanel('server')}>Адрес сервера</button>:<button onClick={()=>setPanel('downloads')}>Установить приложение</button>}
+        </div>
       </aside>
       <section className="workspace" aria-label="Рабочая область">
         {task&&<section className="active-task">
@@ -136,10 +150,10 @@ function App(){
         <section className="editor-panel" aria-label="Редактор">
           <div className="toolbar"><div className="tabbar language-tabs" aria-label="Язык запроса">{(Object.keys(languages) as Language[]).map(l=>
             <button key={l} aria-pressed={l===language} disabled={busy} onClick={()=>{setLanguage(l);setError(undefined);setCheck(undefined);}}>{languages[l]}</button>)}</div>
-            <div className="run-controls"><kbd>Ctrl / ⌘ + Enter</kbd><button className="primary" disabled={busy} onClick={()=>void run()}><Icon name="play_arrow" size={16}/> {busy?(queryStatus==='queued'?'В очереди…':'Выполняется…'):'Выполнить'}</button></div>
+            <div className="run-controls">{desktop&&<button onClick={()=>setPanel('assistant')}>Локальный помощник</button>}<kbd>Ctrl / ⌘ + Enter</kbd><button className="primary" disabled={busy} onClick={()=>void run()}><Icon name="play_arrow" size={16}/> {busy?(queryStatus==='queued'?'В очереди…':'Выполняется…'):'Выполнить'}</button></div>
           </div>
           {language==='alpha'&&<div className="symbols" aria-label="Символы ALPHA">{symbols.map(s=><button key={s} onClick={()=>inserter.current?.(s)}>{s}</button>)}</div>}
-          <Editor language={language} drafts={drafts} schema={schema} error={error} inserter={inserter}
+          <Editor language={language} drafts={drafts} schema={schema} error={error} inserter={inserter} lineJumper={lineJumper}
             run={()=>void run()} onChange={(l,s)=>{setDrafts(d=>d[l]===s?d:{...d,[l]:s});setError(undefined);setCheck(undefined);}}/>
         </section>
         <section className="result-panel" aria-label="Вывод запроса">
@@ -157,6 +171,17 @@ function App(){
         </section>
       </section>
     </main>
+    {panel==='downloads'&&<Dialog close={()=>setPanel(undefined)} title="Установить QueryLab"><Downloads/></Dialog>}
+    {panel==='server'&&<Dialog close={()=>setPanel(undefined)} title="Сервер QueryLab"><ServerSettings onSaved={()=>{
+      setPanel(undefined);setTasks([]);setResult(undefined);setCheck(undefined);setError(undefined);setDiagnostic(undefined);loadSchema();
+      void api<Task[]>('/exercises').then(setTasks,()=>{});
+    }}/></Dialog>}
+    {panel==='assistant'&&<Dialog close={()=>setPanel(undefined)} title="Локальный помощник">
+      <Assistant language={language} query={drafts[language]}
+        schema={schema.map(r=>r.name+' ('+r.columns.map(c=>c.name).join(', ')+')').join('\n').slice(0,2400)}
+        diagnostic={diagnostic?.language===language&&diagnostic.query===drafts[language]?diagnostic.text:''}
+        onLine={line=>{setPanel(undefined);requestAnimationFrame(()=>lineJumper.current?.(line));}}/>
+    </Dialog>}
     {panel==='guide'&&<Dialog close={()=>setPanel(undefined)} title="Шпаргалка"><Guide/></Dialog>}
     {panel==='tasks'&&<Dialog close={()=>setPanel(undefined)} title="Тренировочные задания"><ol className="task-list">{tasks.map(t=><li key={t.id}><button onClick={()=>{setTask(t);setPanel(undefined);setHint(false);setAnswer(undefined);setCheck(undefined);}}><span>{t.title}</span><small>{Object.keys(languages).filter(l=>progress[t.id+'-'+l]).length}/3 <Icon name="check_circle" size={14}/></small></button></li>)}</ol>
     {!tasks.length&&<p className="placeholder">Задания пока недоступны.</p>}</Dialog>}

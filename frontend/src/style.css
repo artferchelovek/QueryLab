@@ -302,3 +302,21 @@ dialog header h2 { font-size: 21px; }
   button.primary { padding-inline: 11px; }
   .relation-toggle { gap: 4px; padding-inline: 4px; }
 }
+
+.sidebar-secondary { margin-top: 12px; padding-top: 7px; border-top: 1px solid var(--md-outline-variant); }
+.sidebar-secondary button { min-height: 32px; color: var(--md-on-surface-variant); font-size: 13px; }
+.downloads { display: grid; grid-template-columns: repeat(auto-fit,minmax(125px,1fr)); gap: 8px; }
+.downloads a, .downloads > div { display: flex; flex-direction: column; padding: 12px 14px; border: 1px solid var(--md-outline-variant); border-radius: 14px; color: var(--md-primary); text-decoration: none; }
+.downloads > div { color: var(--md-on-surface-variant); }
+.downloads a:hover { background: var(--state-hover); }
+.dialog-content > a { color: var(--md-primary); }
+.desktop-form { display: grid; gap: 12px; }
+.desktop-form label { display: grid; gap: 5px; font-weight: 550; }
+.desktop-form input, .desktop-form textarea { width: 100%; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--md-outline); background: var(--md-surface-container-lowest); color: var(--md-on-surface); font: inherit; }
+.desktop-form textarea { resize: vertical; }
+.desktop-buttons, .download-progress { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.download-progress progress { flex: 1; accent-color: var(--md-primary); }
+.assistant-answer { padding: 10px 14px; border-radius: 14px; background: var(--md-surface-container-lowest); }
+.assistant-answer p { white-space: pre-wrap; overflow-wrap: anywhere; }
+.hint-line { display: grid; grid-template-columns: max-content minmax(0,1fr); align-items: start; gap: 7px; border-top: 1px solid var(--md-outline-variant); }
+.hint-line button { padding-inline: 8px; }

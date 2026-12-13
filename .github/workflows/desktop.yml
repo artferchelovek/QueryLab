@@ -1,0 +1,76 @@
+name: Desktop installers
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15
+            name: mac-arm64
+            flags: --mac --arm64
+            artifact: QueryLab-mac-arm64.dmg
+          - os: macos-15-intel
+            name: mac-x64
+            flags: --mac --x64
+            artifact: QueryLab-mac-x64.dmg
+          - os: windows-latest
+            name: windows-x64
+            flags: --win --x64
+            artifact: QueryLab-windows-x64.exe
+          - os: ubuntu-24.04
+            name: linux-x64
+            flags: --linux --x64
+            artifact: QueryLab-linux-x64.AppImage
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    env:
+      QUERYLAB_SERVER_URL: ${{ vars.QUERYLAB_SERVER_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: |
+            frontend/package-lock.json
+            desktop/package-lock.json
+      - name: Check release version
+        if: github.ref_type == 'tag'
+        run: node -e "if (process.env.GITHUB_REF_NAME !== 'v' + require('./desktop/package.json').version) throw Error('Tag must match desktop/package.json version')"
+      - run: npm ci --prefix frontend
+      - run: npm ci --prefix desktop
+      - run: npm test --prefix frontend
+      - run: npm test --prefix desktop
+      - run: npm run package --prefix desktop -- ${{ matrix.flags }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.name }}
+          path: desktop/dist/${{ matrix.artifact }}
+          if-no-files-found: error
+
+  release:
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: installers
+          merge-multiple: true
+      - name: Publish installers
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" installers/* \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes --latest

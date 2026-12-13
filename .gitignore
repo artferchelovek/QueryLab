@@ -4,3 +4,4 @@ dist/
 .idea/
 .querylab-tools/
 coverage/
+.DS_Store

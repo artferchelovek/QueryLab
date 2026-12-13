@@ -70,7 +70,7 @@ monaco.editor.defineTheme('lab-light', {
   },
 });
 
-type Props={language:Language;drafts:Record<Language,string>;schema:Relation[];error?:ApiError;onChange:(l:Language,s:string)=>void;run:()=>void;inserter:React.RefObject<((s:string)=>void)|null>};
+type Props={language:Language;drafts:Record<Language,string>;schema:Relation[];error?:ApiError;onChange:(l:Language,s:string)=>void;run:()=>void;inserter:React.RefObject<((s:string)=>void)|null>;lineJumper:React.RefObject<((line:number)=>void)|null>};
 export function Editor(props:Props){
   const host=useRef<HTMLDivElement>(null);
   const instance=useRef<monaco.editor.IStandaloneCodeEditor>(null);
@@ -99,7 +99,13 @@ export function Editor(props:Props){
       ed.executeEdits('symbol',[{range:ed.getSelection()!,text:s,forceMoveMarkers:true}]);
       ed.focus();
     };
+    p.lineJumper.current=(line:number)=>{
+      ed.setPosition({lineNumber:line,column:1});
+      ed.revealLineInCenter(line);
+      ed.focus();
+    };
     return ()=>{
+      p.lineJumper.current=null;
       p.inserter.current=null;
       ed.dispose();
       instance.current=null;
