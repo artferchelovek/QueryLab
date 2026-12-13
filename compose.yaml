@@ -27,6 +27,7 @@ services:
       PGDATABASE: querylab
       QUERYLAB_DB_PASSWORD: ${QUERYLAB_DB_PASSWORD:?Set QUERYLAB_DB_PASSWORD in .env}
       BEHIND_NGINX: "1"
+      QUERYLAB_QUERY_CONCURRENCY: ${QUERYLAB_QUERY_CONCURRENCY:-2}
     depends_on:
       db:
         condition: service_healthy

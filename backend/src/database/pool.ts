@@ -1,18 +1,16 @@
 import pg, {type PoolClient} from 'pg';
 import Cursor from 'pg-cursor';
+import { queryLimits } from '../services/query-limits.js';
 import { InputError } from '../parsers/common.js';
 
 const pool=new pg.Pool({
   host:process.env.PGHOST??'localhost', port:Number(process.env.PGPORT??5432),
   database:process.env.PGDATABASE??'querylab', user:'querylab',
-  password:process.env.QUERYLAB_DB_PASSWORD, max:6, connectionTimeoutMillis:1500,
+  password:process.env.QUERYLAB_DB_PASSWORD, max:queryLimits.concurrency+1, connectionTimeoutMillis:1500,
 });
 pool.on('error',()=>console.error('Неактивное соединение с PostgreSQL закрыто'));
-let active=0;
 
 export async function readOnly<T>(run:(client:PoolClient)=>Promise<T>):Promise<T> {
-  if(active>=6) throw new InputError('Сервер занят, повторите запрос');
-  active++;
   let client:PoolClient|undefined;
   let discard=false;
   try {
@@ -25,7 +23,6 @@ export async function readOnly<T>(run:(client:PoolClient)=>Promise<T>):Promise<T
     try { await client?.query('ROLLBACK'); }
     catch { discard=true; }
     client?.release(discard);
-    active--;
   }
 }
 

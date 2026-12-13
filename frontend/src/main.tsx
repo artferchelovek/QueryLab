@@ -50,6 +50,7 @@ function App(){
   const [tab,setTab]=useState<Tab>('rows');
   const [step,setStep]=useState(0);
   const [busy,setBusy]=useState(false);
+  const [queryStatus,setQueryStatus]=useState<'queued'|'running'>('queued');
   const pending=useRef(false);
   const [error,setError]=useState<ApiError>();
   const [copied,setCopied]=useState('');
@@ -66,14 +67,14 @@ function App(){
     if(pending.current) return;
     if(!drafts[language].trim()){setError(new ApiError('Введите запрос'));return;}
     pending.current=true;
-    setBusy(true);setError(undefined);setCopied('');setCheck(undefined);setTab('rows');setStep(0);
+    setQueryStatus('queued');setBusy(true);setError(undefined);setCopied('');setCheck(undefined);setTab('rows');setStep(0);
     const input={language,query:drafts[language]};
     try {
       if(verify&&task){
-        const outcome=await api<Check>('/exercises/'+task.id+'/check',input);
+        const outcome=await api<Check>('/exercises/'+task.id+'/check',input,setQueryStatus);
         setCheck(outcome);setResult(outcome.result);
         if(outcome.match) setProgress(p=>({...p,[task.id+'-'+language]:true}));
-      } else setResult(await api<Result>('/query',input));
+      } else setResult(await api<Result>('/query',input,setQueryStatus));
     } catch(e){setResult(undefined);setError(e as ApiError);}
     finally{pending.current=false;setBusy(false);}
   }
@@ -81,7 +82,7 @@ function App(){
     const id=++previewRequest.current;
     setPreview({name});
     try{
-      const data=await api<Result>('/tables/'+encodeURIComponent(name));
+      const data=await api<Result>('/tables/'+encodeURIComponent(name),undefined,()=>{});
       if(id===previewRequest.current) setPreview({name,result:data});
     } catch(e){if(id===previewRequest.current) setPreview({name,error:(e as Error).message});}
   }
@@ -135,7 +136,7 @@ function App(){
         <section className="editor-panel" aria-label="Редактор">
           <div className="toolbar"><div className="tabbar language-tabs" aria-label="Язык запроса">{(Object.keys(languages) as Language[]).map(l=>
             <button key={l} aria-pressed={l===language} disabled={busy} onClick={()=>{setLanguage(l);setError(undefined);setCheck(undefined);}}>{languages[l]}</button>)}</div>
-            <div className="run-controls"><kbd>Ctrl / ⌘ + Enter</kbd><button className="primary" disabled={busy} onClick={()=>void run()}><Icon name="play_arrow" size={16}/> {busy?'Выполняется…':'Выполнить'}</button></div>
+            <div className="run-controls"><kbd>Ctrl / ⌘ + Enter</kbd><button className="primary" disabled={busy} onClick={()=>void run()}><Icon name="play_arrow" size={16}/> {busy?(queryStatus==='queued'?'В очереди…':'Выполняется…'):'Выполнить'}</button></div>
           </div>
           {language==='alpha'&&<div className="symbols" aria-label="Символы ALPHA">{symbols.map(s=><button key={s} onClick={()=>inserter.current?.(s)}>{s}</button>)}</div>}
           <Editor language={language} drafts={drafts} schema={schema} error={error} inserter={inserter}
@@ -147,7 +148,7 @@ function App(){
             <button className="icon" aria-label="Копировать результат" title="Копировать" disabled={busy||!(tab==='sql'?result?.generatedSql:visible)} onClick={()=>void copy()}><Icon name="content_copy" size={17}/></button>
           </div>
           <div className="output" aria-busy={busy}>
-            {busy?<p role="status" className="placeholder">Запрос выполняется…</p>:error?<div className="error" role="alert"><strong>{error.message}</strong>{error.line&&<p>Строка {error.line}, позиция {error.column}</p>}</div>:
+            {busy?<p role="status" className="placeholder">{queryStatus==='queued'?'Запрос в очереди…':'Запрос выполняется…'}</p>:error?<div className="error" role="alert"><strong>{error.message}</strong>{error.line&&<p>Строка {error.line}, позиция {error.column}</p>}</div>:
               tab==='sql'?(result?.generatedSql?<pre>{result.generatedSql}</pre>:<p className="placeholder">SQL появится после выполнения запроса на Кодде или ALPHA.</p>):
               tab==='steps'?(result?.intermediateResults?.length?<><div className="step-tabs">{result.intermediateResults.map((item,i)=><button key={item.name} aria-pressed={step===i} onClick={()=>setStep(i)}>{item.name}</button>)}</div>{visible&&<Grid result={visible}/>}</>:<p className="placeholder">Промежуточных отношений пока нет.</p>):
               result?<Grid result={result}/>:<p className="placeholder">Выполните запрос, чтобы увидеть строки результата.</p>}
